@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MindCare — Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+/* Photo lightbox */
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9000;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s ease;cursor:zoom-out}
+.lightbox img{max-width:90vw;max-height:88vh;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.6);object-fit:contain}
+.lightbox-close{position:fixed;top:20px;right:24px;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:24px;width:44px;height:44px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.lightbox-close:hover{background:rgba(255,255,255,.28)}
+</style>
+</head>
+<body>
+
+<div class="notif-container" id="notifContainer"></div>
+
+<div class="app-shell">
+  <nav class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">🧠</div>
+      <div><div class="brand-name">MindCare</div><div class="brand-sub">Memory Companion</div></div>
+    </div>
+    <div class="nav-section">Navigation</div>
+    <div class="nav-links">
+      <a href="/" class="nav-item active"><span class="nav-icon">🏠</span> Home</a>
+      <a href="/visitor" class="nav-item"><span class="nav-icon">👁️</span> Who's Here?</a>
+      <a href="/games" class="nav-item"><span class="nav-icon">🎮</span> Memory Games</a>
+      <a href="/caregiver" class="nav-item"><span class="nav-icon">📊</span> Dashboard</a>
+    </div>
+    <div class="sb-footer">
+      <div class="sb-user">
+        <div class="sb-avatar" id="sbInit">?</div>
+        <div class="sb-username" id="sbName">—</div>
+        <a href="/logout" class="sb-logout" title="Sign out">↩</a>
+      </div>
+      <div class="sb-time" id="sbTime"></div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Good <em id="greeting">day</em>, <span id="uname">friend</span></h1>
+        <p class="page-subtitle" id="dateStr"></p>
+      </div>
+      <div class="status-pill"><span class="pulse-dot"></span> Session Active</div>
+    </div>
+
+    <!-- ROW 1: People board + AI Chat -->
+    <div class="grid-2-1" style="margin-bottom:20px">
+
+      <!-- People / Memory Board -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">👨‍👩‍👧 Your Loved Ones</h2>
+          <p class="card-desc">People who care about you — tap to learn more</p>
+        </div>
+        {% if people %}
+        <div class="people-grid">
+          {% for p in people %}
+          <div class="person-card" onclick="showPerson({{ p.id }})">
+            {% if p.has_photo %}
+            <img src="/person_photo/{{ p.id }}" class="person-photo" alt="{{ p.name }}" onclick="event.stopPropagation();openLightbox('/person_photo/{{ p.id }}')">
+            {% else %}
+            <div class="person-initial">{{ p.name[0]|upper }}</div>
+            {% endif %}
+            <div class="person-name">{{ p.name }}</div>
+            <div class="person-relation">{{ p.relation }}</div>
+            <div class="person-interests">{{ (p.interests or '')[:55] }}{% if (p.interests or '')|length > 55 %}…{% endif %}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+          <div class="empty-icon">👥</div>
+          <p>Your caregiver hasn't added your loved ones yet.</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- AI Chat -->
+      <div class="card ai-card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <div class="ai-icon">🤖</div>
+            <div>
+              <h2 class="card-title">MindCare AI</h2>
+              <p class="card-desc">Your clinical companion — always here</p>
+            </div>
+          </div>
+        </div>
+        <div class="chat-win" id="chatWin">
+          <div class="chat-msg assistant">
+            <div class="msg-bub">Hello! I'm MindCare, your memory companion. How are you feeling today? I'm here to help and listen. 🌿</div>
+            <div class="msg-time">Just now</div>
+          </div>
+        </div>
+        <div class="chat-bottom">
+          <button class="btn-icon btn-mic" id="micBtn" title="Voice input" onclick="toggleVoice()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="23"/>
+              <line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+          </button>
+          <input type="text" id="chatIn" class="chat-in" placeholder="Type or speak…" autocomplete="off">
+          <button class="btn-icon btn-send" id="sendBtn" title="Send">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </div>
+        <div class="voice-hint" id="voiceHint"></div>
+      </div>
+    </div>
+
+    <!-- ROW 2: Calendar + Events + Reminders -->
+    <div class="grid-2-1" style="margin-bottom:20px">
+      <div class="card">
+        <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+          <div><h2 class="card-title">📅 Calendar</h2><p class="card-desc">Your schedule and upcoming events</p></div>
+          <button class="btn btn-primary btn-sm" id="openEventBtn">+ Add Event</button>
+        </div>
+        <div class="cal-nav">
+          <button class="cal-nav-btn" id="prevMonBtn">‹</button>
+          <div class="cal-month" id="calMonth"></div>
+          <button class="cal-nav-btn" id="nextMonBtn">›</button>
+        </div>
+        <div class="cal-header">
+          <div class="cal-day-name">Sun</div><div class="cal-day-name">Mon</div>
+          <div class="cal-day-name">Tue</div><div class="cal-day-name">Wed</div>
+          <div class="cal-day-name">Thu</div><div class="cal-day-name">Fri</div>
+          <div class="cal-day-name">Sat</div>
+        </div>
+        <div class="calendar-grid" id="calGrid"></div>
+      </div>
+
+      <div class="col-stack">
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">🗓️ Upcoming Events</h2></div>
+          <div id="eventsList">
+            {% if events %}
+            <div class="event-list">
+              {% for e in events %}
+              <div class="event-item" id="evitem{{ e.id }}">
+                <div class="event-dot {{ e.event_type }}"></div>
+                <div class="event-content">
+                  <div class="event-title">{{ e.title }}</div>
+                  <div class="event-meta">{{ e.event_date }}{% if e.event_time %} · {{ e.event_time }}{% endif %}</div>
+                </div>
+                <button class="event-del" data-id="{{ e.id }}">✕</button>
+              </div>
+              {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-text">No upcoming events.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">💊 Medications</h2></div>
+          {% if reminders %}
+          <ul class="rem-list">
+            {% for r in reminders %}
+            <li class="rem-item">
+              <span style="font-size:18px">💊</span>
+              <div style="flex:1"><div class="rem-name">{{ r.medicine }}</div><div class="rem-time">{{ r.time }}</div></div>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="empty-text">No medications set.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 3: Notes + Memory/Reminder forms -->
+    <div class="grid-2-1" style="margin-bottom:20px">
+      <div class="card">
+        <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+          <div><h2 class="card-title">📝 Notes</h2><p class="card-desc">Personal notes and thoughts</p></div>
+          <button class="btn btn-primary btn-sm" id="openNoteBtn">+ Add Note</button>
+        </div>
+        <div id="notesGrid" class="notes-grid">
+          {% if notes %}
+            {% for n in notes %}
+            <div class="note-card" style="background:{{ n.color }}" id="note{{ n.id }}">
+              <button class="note-del" data-id="{{ n.id }}">✕</button>
+              <div class="note-title">{{ n.title }}</div>
+              <div class="note-body">{{ n.body }}</div>
+            </div>
+            {% endfor %}
+          {% else %}
+          <p class="empty-text" id="notesEmpty">No notes yet. Add your first note!</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-stack">
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">🧠 Add Memory</h2></div>
+          <form action="/add_memory" method="POST" class="form-stack">
+            <input type="text" name="memory" class="input" placeholder="e.g. I had tea with Sarah today…" required>
+            <button type="submit" class="btn btn-primary btn-full">Save Memory</button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">💊 Add Medication</h2></div>
+          <form action="/add_reminder" method="POST" class="form-stack">
+            <input type="text" name="medicine" class="input" placeholder="Medicine name" required>
+            <input type="text" name="time" class="input" placeholder="Time (e.g. 8:00 AM)" required>
+            <button type="submit" class="btn btn-primary btn-full">Add Reminder</button>
+          </form>
+        </div>
+        <div class="card" style="background:linear-gradient(135deg,#12151c,#1c2540);border-color:rgba(255,255,255,.07)">
+          <div style="display:flex;align-items:center;gap:13px;margin-bottom:13px">
+            <span style="font-size:32px">🎯</span>
+            <div><h3 style="color:#fff;font-size:15px;font-weight:600">Brain Workout</h3><p style="color:rgba(255,255,255,.45);font-size:13px">Daily cognitive exercises</p></div>
+          </div>
+          <a href="/games" class="btn btn-primary btn-full">Play Memory Games →</a>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ── Person Detail Modal ─────────────────────────────── -->
+<div style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.48);backdrop-filter:blur(10px);z-index:500;place-items:center;animation:fadeIn .2s" id="personModal">
+  <div style="background:rgba(255,255,255,.95);border-radius:28px;padding:44px 40px;width:440px;max-width:94vw;text-align:center;box-shadow:0 24px 56px rgba(0,0,0,.18);animation:slideUp .3s cubic-bezier(.34,1.56,.64,1)">
+    <div id="pmPhotoWrap" style="margin:0 auto 18px"></div>
+    <div id="pmName" style="font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:500;margin-bottom:4px"></div>
+    <div id="pmRelation" style="color:var(--accent);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:18px"></div>
+    <div id="pmInterests" style="font-size:15px;color:var(--t2);margin-bottom:10px"></div>
+    <div id="pmNotes" style="font-size:14px;color:var(--t3);font-style:italic"></div>
+    <div style="margin-top:26px">
+      <button class="btn btn-ghost btn-full" id="closePersonBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Add Event Modal ────────────────────────────────── -->
+<div style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.48);backdrop-filter:blur(10px);z-index:500;place-items:center;" id="eventModal">
+  <div style="background:rgba(255,255,255,.95);border-radius:28px;padding:40px;width:460px;max-width:94vw;box-shadow:0 24px 56px rgba(0,0,0,.18);animation:slideUp .3s cubic-bezier(.34,1.56,.64,1)">
+    <div style="font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:500;margin-bottom:22px">Add New Event</div>
+    <div class="form-stack">
+      <div><label class="form-label">Event Title *</label><input class="input" id="evTitle" placeholder="Doctor's appointment, Birthday…"></div>
+      <div><label class="form-label">Date *</label><input class="input" type="date" id="evDate"></div>
+      <div><label class="form-label">Time (optional)</label><input class="input" type="time" id="evTime"></div>
+      <div><label class="form-label">Type</label>
+        <select class="input" id="evType" style="cursor:pointer">
+          <option value="general">General</option>
+          <option value="medical">Medical</option>
+          <option value="social">Social</option>
+          <option value="reminder">Reminder</option>
+        </select>
+      </div>
+      <div><label class="form-label">Description (optional)</label><input class="input" id="evDesc" placeholder="Any extra details…"></div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:22px">
+      <button class="btn btn-ghost" id="cancelEventBtn">Cancel</button>
+      <button class="btn btn-primary" id="saveEventBtn">Save Event</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Add Note Modal ─────────────────────────────────── -->
+<div style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.48);backdrop-filter:blur(10px);z-index:500;place-items:center;" id="noteModal">
+  <div style="background:rgba(255,255,255,.95);border-radius:28px;padding:40px;width:460px;max-width:94vw;box-shadow:0 24px 56px rgba(0,0,0,.18);animation:slideUp .3s cubic-bezier(.34,1.56,.64,1)">
+    <div style="font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:500;margin-bottom:22px">Add Note</div>
+    <div class="form-stack">
+      <div><label class="form-label">Title</label><input class="input" id="ntTitle" placeholder="Note title…"></div>
+      <div><label class="form-label">Note *</label><textarea class="input" id="ntBody" rows="4" placeholder="Write your note here…" style="resize:vertical"></textarea></div>
+      <div>
+        <label class="form-label">Colour</label>
+        <div style="display:flex;gap:10px;margin-top:6px">
+          <div style="width:30px;height:30px;border-radius:8px;background:#fffbe6;cursor:pointer;border:2px solid #c8a000;transition:.15s" onclick="pickColor(this,'#fffbe6')"></div>
+          <div style="width:30px;height:30px;border-radius:8px;background:#e8f5e9;cursor:pointer;border:2px solid transparent;transition:.15s" onclick="pickColor(this,'#e8f5e9')"></div>
+          <div style="width:30px;height:30px;border-radius:8px;background:#e3f2fd;cursor:pointer;border:2px solid transparent;transition:.15s" onclick="pickColor(this,'#e3f2fd')"></div>
+          <div style="width:30px;height:30px;border-radius:8px;background:#fce4ec;cursor:pointer;border:2px solid transparent;transition:.15s" onclick="pickColor(this,'#fce4ec')"></div>
+          <div style="width:30px;height:30px;border-radius:8px;background:#f3e5f5;cursor:pointer;border:2px solid transparent;transition:.15s" onclick="pickColor(this,'#f3e5f5')"></div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:22px">
+      <button class="btn btn-ghost" id="cancelNoteBtn">Cancel</button>
+      <button class="btn btn-primary" id="saveNoteBtn">Save Note</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Lightbox ───────────────────────────────────────── -->
+<div id="lightbox" style="display:none" class="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">×</button>
+  <img id="lightboxImg" src="" alt="Photo">
+</div>
+
+<script src="/static/script.js"></script>
+<script>
+/* ══════════════════════════════════════════════
+   ALL JS — no Jinja inside JavaScript blocks
+══════════════════════════════════════════════ */
+
+// ── Init ──────────────────────────────────────
+const UN = {{ user_name | tojson }};
+document.getElementById('uname').textContent = UN;
+document.getElementById('sbName').textContent = UN;
+document.getElementById('sbInit').textContent = UN.charAt(0).toUpperCase();
+const hr = new Date().getHours();
+document.getElementById('greeting').textContent = hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening';
+document.getElementById('dateStr').textContent = new Date().toLocaleDateString('en-US',
+  {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+function tick() {
+  document.getElementById('sbTime').textContent =
+    new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+}
+tick(); setInterval(tick, 1000);
+
+// ── Notifications ─────────────────────────────
+function showNotif(title, text, icon='🔔', ms=4500) {
+  const c = document.getElementById('notifContainer');
+  const n = document.createElement('div');
+  n.className = 'notif';
+  n.innerHTML = `<div class="notif-icon">${icon}</div>
+    <div class="notif-body"><div class="notif-title">${title}</div><div class="notif-text">${text}</div></div>
+    <button class="notif-close" onclick="this.closest('.notif').classList.add('exit');setTimeout(()=>this.closest('.notif').remove(),300)">×</button>`;
+  c.appendChild(n);
+  setTimeout(() => { n.classList.add('exit'); setTimeout(() => n.remove(), 300); }, ms);
+}
+
+// ── Chat ──────────────────────────────────────
+document.getElementById('chatIn').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') sendChat();
+});
+document.getElementById('sendBtn').addEventListener('click', function() {
+  sendChat();
+});
+
+function sendChat() {
+  const inp = document.getElementById('chatIn');
+  const msg = inp.value.trim();
+  if (!msg) return;
+  addMsg('user', msg);
+  inp.value = '';
+  const t = addMsg('assistant', '…', true);
+  fetch('/chat', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({message: msg})
+  })
+  .then(r => r.json())
+  .then(d => {
+    t.querySelector('.msg-bub').textContent = d.reply;
+    t.querySelector('.msg-time').textContent = 'Just now';
+    t.classList.remove('typing');
+    document.getElementById('chatWin').scrollTop = 99999;
+    // Show action notifications for tool use
+    if (d.actions && d.actions.length > 0) {
+      d.actions.forEach(function(a) {
+        if (a.type === 'reminder') {
+          showNotif('Reminder Added ✓', a.medicine + ' at ' + a.time, '💊');
+        } else if (a.type === 'event') {
+          showNotif('Event Added ✓', a.title + ' on ' + a.date, '📅');
+        }
+      });
+      // Reload page after short delay to reflect new reminders/events
+      setTimeout(function() { location.reload(); }, 2500);
+    }
+  })
+  .catch(() => {
+    t.querySelector('.msg-bub').textContent = "I'm right here. Take your time.";
+    t.classList.remove('typing');
+  });
+}
+
+function addMsg(role, text, typing=false) {
+  const w = document.getElementById('chatWin');
+  const d = document.createElement('div');
+  d.className = 'chat-msg ' + role + (typing ? ' typing' : '');
+  d.innerHTML = '<div class="msg-bub">' + text + '</div><div class="msg-time">' + (typing ? '' : 'Just now') + '</div>';
+  w.appendChild(d);
+  w.scrollTop = w.scrollHeight;
+  return d;
+}
+
+// ── Voice Input ───────────────────────────────
+let recog = null, listening = false;
+function toggleVoice() {
+  const SRc = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SRc) { showNotif('Voice Not Supported', 'Try Chrome or Edge', '⚠️'); return; }
+  if (listening) { recog.stop(); return; }
+  recog = new SRc();
+  recog.lang = 'en-US';
+  recog.continuous = false;
+  recog.interimResults = true;
+  recog.onstart = function() {
+    listening = true;
+    document.getElementById('micBtn').classList.add('on');
+    document.getElementById('voiceHint').textContent = '🎙 Listening… speak now';
+  };
+  recog.onresult = function(e) {
+    const t = Array.from(e.results).map(r => r[0].transcript).join('');
+    document.getElementById('chatIn').value = t;
+    if (e.results[0].isFinal) document.getElementById('voiceHint').textContent = '✓ Got it! Press Send.';
+  };
+  recog.onerror = function() { stopListen(); };
+  recog.onend = function() { stopListen(); };
+  recog.start();
+}
+function stopListen() {
+  listening = false;
+  document.getElementById('micBtn').classList.remove('on');
+  setTimeout(() => { document.getElementById('voiceHint').textContent = ''; }, 2500);
+}
+
+// ── Person Modal ──────────────────────────────
+function showPerson(id) {
+  const modal = document.getElementById('personModal');
+  modal.style.display = 'grid';
+  document.getElementById('pmName').textContent = '…';
+  document.getElementById('pmRelation').textContent = '';
+  document.getElementById('pmInterests').textContent = '';
+  document.getElementById('pmNotes').textContent = '';
+  document.getElementById('pmPhotoWrap').innerHTML = '';
+
+  fetch('/get_person/' + id)
+    .then(r => r.json())
+    .then(p => {
+      document.getElementById('pmName').textContent = p.name;
+      document.getElementById('pmRelation').textContent = p.relation;
+      document.getElementById('pmInterests').innerHTML = p.interests
+        ? '<strong>Interests:</strong> ' + p.interests : '';
+      document.getElementById('pmNotes').textContent = p.notes || '';
+
+      const wrap = document.getElementById('pmPhotoWrap');
+      if (p.photo) {
+        wrap.innerHTML = '<img src="' + p.photo + '" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.12);cursor:zoom-in" onclick="openLightbox(\'' + p.photo + '\')" alt="' + p.name + '">';
+      } else {
+        wrap.innerHTML = '<div style="width:110px;height:110px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#4d90fe);display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:700;color:#fff;margin:0 auto">' + p.name.charAt(0).toUpperCase() + '</div>';
+      }
+    })
+    .catch(() => {
+      document.getElementById('pmName').textContent = 'Could not load';
+    });
+}
+
+document.getElementById('closePersonBtn').addEventListener('click', function() {
+  document.getElementById('personModal').style.display = 'none';
+});
+document.getElementById('personModal').addEventListener('click', function(e) {
+  if (e.target === this) this.style.display = 'none';
+});
+
+// ── Lightbox ──────────────────────────────────
+function openLightbox(src) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').style.display = 'flex';
+}
+function closeLightbox() {
+  document.getElementById('lightbox').style.display = 'none';
+  document.getElementById('lightboxImg').src = '';
+}
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    closeLightbox();
+    document.getElementById('personModal').style.display = 'none';
+    document.getElementById('eventModal').style.display = 'none';
+    document.getElementById('noteModal').style.display = 'none';
+  }
+});
+
+// ── Calendar ──────────────────────────────────
+let calY = new Date().getFullYear(), calM = new Date().getMonth();
+let eventDates = new Set();
+
+function loadEventDates() {
+  fetch('/get_events')
+    .then(r => r.json())
+    .then(evs => {
+      eventDates = new Set(evs.map(e => e.event_date));
+      renderCal();
+    })
+    .catch(() => renderCal());
+}
+
+function renderCal() {
+  const MONTHS = ['January','February','March','April','May','June',
+    'July','August','September','October','November','December'];
+  document.getElementById('calMonth').textContent = MONTHS[calM] + ' ' + calY;
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+  const todayStr = new Date().toISOString().split('T')[0];
+  const firstDay = new Date(calY, calM, 1).getDay();
+  const daysInMonth = new Date(calY, calM + 1, 0).getDate();
+  const prevDays = new Date(calY, calM, 0).getDate();
+
+  for (let i = 0; i < firstDay; i++) {
+    const d = document.createElement('div');
+    d.className = 'cal-day other-month';
+    d.textContent = prevDays - firstDay + 1 + i;
+    grid.appendChild(d);
+  }
+  for (let i = 1; i <= daysInMonth; i++) {
+    const ds = calY + '-' + String(calM+1).padStart(2,'0') + '-' + String(i).padStart(2,'0');
+    const d = document.createElement('div');
+    d.className = 'cal-day';
+    d.textContent = i;
+    if (ds === todayStr) d.classList.add('today');
+    if (eventDates.has(ds)) d.classList.add('has-event');
+    d.addEventListener('click', function() {
+      document.getElementById('evDate').value = ds;
+      openModal('eventModal');
+    });
+    grid.appendChild(d);
+  }
+  const rem = 42 - firstDay - daysInMonth;
+  for (let i = 1; i <= rem; i++) {
+    const d = document.createElement('div');
+    d.className = 'cal-day other-month';
+    d.textContent = i;
+    grid.appendChild(d);
+  }
+}
+
+document.getElementById('prevMonBtn').addEventListener('click', function() {
+  calM--; if (calM < 0) { calM = 11; calY--; } renderCal();
+});
+document.getElementById('nextMonBtn').addEventListener('click', function() {
+  calM++; if (calM > 11) { calM = 0; calY++; } renderCal();
+});
+
+loadEventDates();
+
+// ── Modal helpers ─────────────────────────────
+function openModal(id) {
+  document.getElementById(id).style.display = 'grid';
+}
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+document.getElementById('openEventBtn').addEventListener('click', function() { openModal('eventModal'); });
+document.getElementById('cancelEventBtn').addEventListener('click', function() { closeModal('eventModal'); });
+document.getElementById('eventModal').addEventListener('click', function(e) { if(e.target===this) closeModal('eventModal'); });
+
+document.getElementById('openNoteBtn').addEventListener('click', function() { openModal('noteModal'); });
+document.getElementById('cancelNoteBtn').addEventListener('click', function() { closeModal('noteModal'); });
+document.getElementById('noteModal').addEventListener('click', function(e) { if(e.target===this) closeModal('noteModal'); });
+
+// ── Event CRUD ────────────────────────────────
+document.getElementById('saveEventBtn').addEventListener('click', function() {
+  const title = document.getElementById('evTitle').value.trim();
+  const evDate = document.getElementById('evDate').value;
+  if (!title || !evDate) { showNotif('Missing Info', 'Please add a title and date', '⚠️'); return; }
+  fetch('/add_event', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      title: title,
+      date: evDate,
+      time: document.getElementById('evTime').value,
+      type: document.getElementById('evType').value,
+      description: document.getElementById('evDesc').value
+    })
+  })
+  .then(r => r.json())
+  .then(() => {
+    closeModal('eventModal');
+    showNotif('Event Added!', title, '📅');
+    document.getElementById('evTitle').value = '';
+    document.getElementById('evDesc').value = '';
+    loadEventDates();
+    setTimeout(() => location.reload(), 900);
+  })
+  .catch(err => showNotif('Error', 'Could not save event', '❌'));
+});
+
+// Delete event buttons (delegated)
+document.addEventListener('click', function(e) {
+  if (e.target.classList.contains('event-del')) {
+    const id = e.target.dataset.id;
+    if (!id) return;
+    fetch('/delete_event/' + id, {method: 'POST'})
+      .then(() => {
+        const item = document.getElementById('evitem' + id);
+        if (item) item.remove();
+        showNotif('Deleted', 'Event removed', '🗑️');
+      });
+  }
+});
+
+// ── Notes CRUD ────────────────────────────────
+let noteColor = '#fffbe6';
+function pickColor(el, color) {
+  noteColor = color;
+  document.querySelectorAll('#noteModal [onclick^="pickColor"]').forEach(o => o.style.border = '2px solid transparent');
+  el.style.border = '2px solid var(--accent)';
+}
+
+document.getElementById('saveNoteBtn').addEventListener('click', function() {
+  const title = document.getElementById('ntTitle').value.trim();
+  const body = document.getElementById('ntBody').value.trim();
+  if (!body) { showNotif('Empty Note', 'Please write something!', '⚠️'); return; }
+  fetch('/add_note', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({title: title, body: body, color: noteColor})
+  })
+  .then(r => r.json())
+  .then(() => {
+    closeModal('noteModal');
+    showNotif('Note Saved!', title || 'Untitled', '📝');
+    document.getElementById('ntTitle').value = '';
+    document.getElementById('ntBody').value = '';
+    setTimeout(() => location.reload(), 800);
+  })
+  .catch(() => showNotif('Error', 'Could not save note', '❌'));
+});
+
+// Delete note buttons (delegated)
+document.addEventListener('click', function(e) {
+  if (e.target.classList.contains('note-del')) {
+    const id = e.target.dataset.id;
+    if (!id) return;
+    fetch('/delete_note/' + id, {method: 'POST'})
+      .then(() => {
+        const card = document.getElementById('note' + id);
+        if (card) card.remove();
+      });
+  }
+});
+
+// ── Today's notifications ─────────────────────
+setTimeout(function() {
+  fetch('/get_upcoming_notifications')
+    .then(r => r.json())
+    .then(evs => {
+      evs.forEach((ev, i) => {
+        setTimeout(() => {
+          const icon = ev.event_type === 'medical' ? '🏥' : ev.event_type === 'social' ? '👥' : '📅';
+          showNotif('Today: ' + ev.title,
+            (ev.event_time || 'All day') + (ev.description ? ' · ' + ev.description : ''),
+            icon);
+        }, 1200 + i * 700);
+      });
+    });
+}, 1500);
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MindCare — Create Account</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🧠</div>
+      <div><div class="auth-logo-name">MindCare</div><div class="auth-logo-sub">Memory Companion</div></div>
+    </div>
+    <h1 class="auth-title">Create account</h1>
+    <p class="auth-sub">Join MindCare to begin your journey</p>
+    {% if error %}<div class="auth-err" style="margin-bottom:16px">{{ error }}</div>{% endif %}
+    <form class="auth-form" method="POST" action="/register">
+      <div><label class="form-label">Full Name</label><input class="auth-in" type="text" name="name" placeholder="Your full name" required autocomplete="name"></div>
+      <div><label class="form-label">Username</label><input class="auth-in" type="text" name="username" placeholder="Choose a username" required autocomplete="username"></div>
+      <div><label class="form-label">Password</label><input class="auth-in" type="password" name="password" placeholder="Create a strong password" required autocomplete="new-password"></div>
+      <div><label class="form-label">Account Type</label>
+        <select class="auth-in auth-select" name="role">
+          <option value="patient">Patient</option>
+          <option value="caregiver">Caregiver / Doctor</option>
+        </select>
+      </div>
+      <button class="btn-auth" type="submit">Create Account →</button>
+    </form>
+    <p class="auth-link" style="margin-top:18px">Already have an account? <a href="/login">Sign in</a></p>
+  </div>
+</div>
+</body>
+</html>

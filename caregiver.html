@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard — MindCare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="notif-container" id="notifContainer"></div>
+<div class="app-shell">
+  <nav class="sidebar">
+    <div class="brand"><div class="brand-icon">🧠</div><div><div class="brand-name">MindCare</div><div class="brand-sub">Memory Companion</div></div></div>
+    <div class="nav-section">Navigation</div>
+    <div class="nav-links">
+      <a href="/" class="nav-item"><span class="nav-icon">🏠</span> Patient Home</a>
+      <a href="/visitor" class="nav-item"><span class="nav-icon">👁️</span> Who's Here?</a>
+      <a href="/games" class="nav-item"><span class="nav-icon">🎮</span> Memory Games</a>
+      <a href="/caregiver" class="nav-item active"><span class="nav-icon">📊</span> Dashboard</a>
+    </div>
+    <div class="sb-footer">
+      <div class="sb-user">
+        <div class="sb-avatar" id="sbInit">?</div>
+        <div class="sb-username">{{ user_name }}</div>
+        <a href="/logout" class="sb-logout">↩</a>
+      </div>
+      <div class="sb-time" id="sbTime"></div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div><h1 class="page-title">Caregiver <em>Dashboard</em></h1><p class="page-subtitle">Clinical overview · patient management · cognitive analysis</p></div>
+    </div>
+
+    <!-- ── MEDICAL ANALYSIS ── -->
+    {% if analysis %}
+    <div class="analysis-card" style="margin-bottom:24px">
+      <div class="analysis-header">
+        <div>
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--t4);font-weight:600;margin-bottom:6px">Overall Cognitive Score</div>
+          <div class="analysis-score" style="color:{{ analysis.color }}">{{ analysis.overall }}%</div>
+        </div>
+        <div style="flex:1;margin-left:24px">
+          <span class="analysis-badge" style="background:{{ analysis.color }}22;color:{{ analysis.color }};border:1px solid {{ analysis.color }}44">{{ analysis.level }}</span>
+          <div class="analysis-note" style="border-left-color:{{ analysis.color }}">{{ analysis.note }}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px">
+        {% if analysis.strongest %}
+        <div style="font-size:13.5px;color:var(--t3)">💪 <strong style="color:var(--green)">Strongest:</strong>
+          {{ {'card-match':'Card Matching','word-recall':'Word Recall','number-sequence':'Number Sequence','pattern-recognition':'Pattern Recognition'}.get(analysis.strongest, analysis.strongest) }}
+          ({{ "%.0f"|format(analysis.scores[analysis.strongest]) }}%)</div>
+        {% endif %}
+        {% if analysis.weakest and analysis.weakest != analysis.strongest %}
+        <div style="font-size:13.5px;color:var(--t3)">⚠️ <strong style="color:var(--red)">Needs Work:</strong>
+          {{ {'card-match':'Card Matching','word-recall':'Word Recall','number-sequence':'Number Sequence','pattern-recognition':'Pattern Recognition'}.get(analysis.weakest, analysis.weakest) }}
+          ({{ "%.0f"|format(analysis.scores[analysis.weakest]) }}%)</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ── GAME STATS ── -->
+    {% if game_stats %}
+    <div class="stats-grid">
+      {% for s in game_stats %}
+      <div class="stat-card">
+        <div class="stat-icon">{% if s.game_type=='card-match' %}🃏{% elif s.game_type=='word-recall' %}📖{% elif s.game_type=='number-sequence' %}🔢{% else %}🔷{% endif %}</div>
+        <div class="stat-info">
+          <div class="stat-name">{% if s.game_type=='card-match' %}Card Matching{% elif s.game_type=='word-recall' %}Word Recall{% elif s.game_type=='number-sequence' %}Number Sequence{% else %}Pattern{% endif %}</div>
+          <div class="stat-pct">{{ "%.0f"|format(s.avg_pct) }}%<span class="stat-sessions"> avg · {{ s.sessions }} sessions</span></div>
+          <div class="stat-bar"><div class="stat-bar-fill" style="width:{{ s.avg_pct }}%;background:{% if s.avg_pct >= 70 %}var(--green){% elif s.avg_pct >= 40 %}var(--yellow){% else %}var(--red){% endif %}"></div></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div style="display:grid;grid-template-columns:1fr 340px;gap:20px;margin-bottom:20px">
+      <!-- Game sessions table -->
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">📈 Recent Game Sessions</h2><p class="card-desc">Full score history</p></div>
+        {% if recent_scores %}
+        <div style="overflow-x:auto">
+          <table class="score-tbl">
+            <thead><tr><th>Game</th><th>Score</th><th>Performance</th><th>Time</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              {% for s in recent_scores %}
+              {% set pct = ((s.score / s.max_score * 100)|int) if s.max_score > 0 else 0 %}
+              <tr>
+                <td>{% if s.game_type=='card-match' %}🃏 Card Match{% elif s.game_type=='word-recall' %}📖 Word Recall{% elif s.game_type=='number-sequence' %}🔢 Number Seq{% else %}🔷 Pattern{% endif %}</td>
+                <td style="font-weight:700">{{ s.score }}/{{ s.max_score }}</td>
+                <td><span class="perf {% if pct>=70 %}g{% elif pct>=40 %}y{% else %}r{% endif %}">{{ pct }}%</span></td>
+                <td style="color:var(--t3)">{{ s.duration_seconds }}s</td>
+                <td>{% if s.timed_out %}<span style="color:var(--orange);font-size:12px">⏱ Timeout</span>{% else %}<span style="color:var(--green);font-size:12px">✓ Done</span>{% endif %}</td>
+                <td style="color:var(--t4);font-size:12px">{{ s.played_at[:16] if s.played_at else '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}<p class="empty-text">No game sessions yet.</p>{% endif %}
+      </div>
+
+      <!-- Memories + Reminders -->
+      <div class="col-stack">
+        <div class="card card-sm">
+          <div class="card-header"><h2 class="card-title">🧩 Memory Log</h2></div>
+          {% if memories %}<ul class="mem-list">{% for m in memories %}<li class="mem-item"><span class="mem-dot"></span><span>{{ m.text }}</span></li>{% endfor %}</ul>
+          {% else %}<p class="empty-text">No memories logged.</p>{% endif %}
+        </div>
+        <div class="card card-sm">
+          <div class="card-header"><h2 class="card-title">💊 Medications</h2></div>
+          {% if reminders %}<ul class="rem-list">{% for r in reminders %}<li class="rem-item"><span style="font-size:18px">💊</span><div style="flex:1"><div class="rem-name">{{ r.medicine }}</div><div class="rem-time">{{ r.time }}</div></div></li>{% endfor %}</ul>
+          {% else %}<p class="empty-text">No reminders set.</p>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PEOPLE MANAGEMENT ── -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+        <div><h2 class="card-title">👥 Patient's Loved Ones</h2><p class="card-desc">Add people with photos so the patient can recognise and remember them</p></div>
+        <button class="btn btn-primary btn-sm" onclick="document.getElementById('addPersonModal').classList.remove('hidden')">+ Add Person</button>
+      </div>
+      {% if people %}
+      <div class="people-grid">
+        {% for p in people %}
+        <div class="person-card" style="position:relative">
+          {% if p.has_photo %}<img src="/person_photo/{{ p.id }}" class="person-photo" alt="{{ p.name }}" style="cursor:zoom-in" onclick="openLB('/person_photo/{{ p.id }}')">
+          {% else %}<div class="person-initial">{{ p.name[0]|upper }}</div>{% endif %}
+          <div class="person-name">{{ p.name }}</div>
+          <div class="person-relation">{{ p.relation }}</div>
+          <div class="person-interests">{{ p.interests[:60] }}</div>
+          {% if p.notes %}<div class="person-notes">{{ p.notes[:60] }}</div>{% endif %}
+          <button onclick="deletePerson({{p.id}},this)" style="position:absolute;top:10px;right:10px;background:var(--red-bg);border:none;border-radius:50%;width:26px;height:26px;cursor:pointer;color:var(--red);font-size:13px">✕</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<div class="empty-state"><div class="empty-icon">👥</div><p>No people added yet. Add loved ones so the patient can see familiar faces.</p></div>{% endif %}
+    </div>
+
+    <!-- ── VISITOR FACE RECOGNITION MANAGEMENT ── -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <h2 class="card-title">👁️ Visitor Face Recognition</h2>
+          <p class="card-desc">Register visitors so the patient can instantly recognise them</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openRegisterVisitor()">+ Register Visitor</button>
+      </div>
+
+      {% if visitors %}
+      <div class="people-grid">
+        {% for v in visitors %}
+        <div class="person-card" style="position:relative">
+          {% if v.has_photo %}
+          <img src="/visitor_photo/{{ v.id }}" class="person-photo" alt="{{ v.name }}" style="cursor:zoom-in" onclick="openLB('/visitor_photo/{{ v.id }}')">
+          {% else %}
+          <div class="person-initial">{{ v.name[0]|upper }}</div>
+          {% endif %}
+          <div class="person-name">{{ v.name }}</div>
+          <div class="person-relation">{{ v.relation or 'Visitor' }}</div>
+          {% if v.has_face %}
+          <div style="display:inline-block;background:var(--green-bg);color:var(--green);font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;margin-top:4px">✓ Face Registered</div>
+          {% else %}
+          <div style="display:inline-block;background:var(--yellow-bg);color:var(--yellow);font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;margin-top:4px">No Face Data</div>
+          {% endif %}
+          <button onclick="deleteVisitor({{v.id}},this)" style="position:absolute;top:10px;right:10px;background:var(--red-bg);border:none;border-radius:50%;width:26px;height:26px;cursor:pointer;color:var(--red);font-size:13px">✕</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">👁️</div>
+        <p>No visitors registered yet. Add visitors so the patient can see who's at the door.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- ── EVENTS MANAGEMENT ── -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+        <div><h2 class="card-title">📅 Events & Appointments</h2><p class="card-desc">Manage the patient's calendar and upcoming events</p></div>
+        <button class="btn btn-primary btn-sm" onclick="document.getElementById('addEventModal').classList.remove('hidden')">+ Add Event</button>
+      </div>
+      {% if events %}
+      <div class="event-list">
+        {% for e in events %}
+        <div class="event-item" id="ev{{ e.id }}">
+          <div class="event-dot {{ e.event_type }}"></div>
+          <div class="event-content">
+            <div class="event-title">{{ e.title }}</div>
+            <div class="event-meta">{{ e.event_date }}{% if e.event_time %} · {{ e.event_time }}{% endif %} · <span style="text-transform:capitalize">{{ e.event_type }}</span>{% if e.description %} · {{ e.description }}{% endif %}</div>
+          </div>
+          <button class="event-del" onclick="delEvent({{e.id}})">✕</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="empty-text">No events scheduled.</p>{% endif %}
+    </div>
+
+  </main>
+</div>
+
+<!-- Add Person Modal -->
+<div class="modal-overlay hidden" id="addPersonModal">
+  <div class="modal-box wide">
+    <div class="modal-title">Add Loved One</div>
+    <form method="POST" action="/caregiver/add_person" enctype="multipart/form-data" class="form-stack">
+      {% if patients %}
+      <div><label class="form-label">Patient</label>
+        <select class="input" name="patient_user_id">
+          {% for pt in patients %}<option value="{{ pt.id }}">{{ pt.name }}</option>{% endfor %}
+        </select></div>
+      {% endif %}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><label class="form-label">Full Name *</label><input class="input" name="name" placeholder="e.g. Sara Johnson" required></div>
+        <div><label class="form-label">Relationship *</label><input class="input" name="relation" placeholder="e.g. Daughter, Friend" required></div>
+      </div>
+      <div><label class="form-label">Interests & Hobbies</label><input class="input" name="interests" placeholder="e.g. Gardening, cooking, reading novels"></div>
+      <div><label class="form-label">Notes for Patient</label><textarea class="input" name="notes" rows="2" placeholder="Something to help the patient remember this person…" style="resize:vertical"></textarea></div>
+      <div><label class="form-label">Photo (optional)</label><input class="input" type="file" name="photo" accept="image/*" style="padding:8px"></div>
+      <div class="modal-footer" style="margin-top:0">
+        <button type="button" class="btn btn-ghost" onclick="document.getElementById('addPersonModal').classList.add('hidden')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Person</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Event Modal -->
+<div class="modal-overlay hidden" id="addEventModal">
+  <div class="modal-box">
+    <div class="modal-title">Add Event / Appointment</div>
+    <div class="form-stack">
+      <div><label class="form-label">Title *</label><input class="input" id="cgEvTitle" placeholder="Doctor's visit, Birthday, Therapy…"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><label class="form-label">Date *</label><input class="input" type="date" id="cgEvDate"></div>
+        <div><label class="form-label">Time</label><input class="input" type="time" id="cgEvTime"></div>
+      </div>
+      <div><label class="form-label">Type</label>
+        <select class="input" id="cgEvType">
+          <option value="general">General</option>
+          <option value="medical">Medical</option>
+          <option value="social">Social</option>
+          <option value="reminder">Reminder</option>
+        </select>
+      </div>
+      <div><label class="form-label">Description</label><input class="input" id="cgEvDesc" placeholder="Any extra details…"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('addEventModal').classList.add('hidden')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCgEvent()">Save Event</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const UN="{{ user_name }}";
+document.getElementById('sbInit').textContent=UN.charAt(0).toUpperCase();
+function tick(){document.getElementById('sbTime').textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}
+tick();setInterval(tick,1000);
+
+function showNotif(t,x,icon='🔔'){
+  const c=document.getElementById('notifContainer');
+  const n=document.createElement('div');n.className='notif';
+  n.innerHTML=`<div class="notif-icon">${icon}</div><div class="notif-body"><div class="notif-title">${t}</div><div class="notif-text">${x}</div></div><button class="notif-close" onclick="this.closest('.notif').classList.add('exit');setTimeout(()=>this.closest('.notif').remove(),300)">×</button>`;
+  c.appendChild(n);setTimeout(()=>{n.classList.add('exit');setTimeout(()=>n.remove(),300)},4500);
+}
+
+function openLB(src){
+  let lb=document.getElementById('cgLB');
+  if(!lb){
+    lb=document.createElement('div');lb.id='cgLB';
+    lb.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9000;display:flex;align-items:center;justify-content:center;cursor:zoom-out';
+    lb.innerHTML='<button onclick="document.getElementById(\'cgLB\').style.display=\'none\'" style="position:fixed;top:20px;right:24px;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:24px;width:44px;height:44px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center">×</button><img id="cgLBImg" src="" style="max-width:90vw;max-height:88vh;border-radius:16px;object-fit:contain;box-shadow:0 24px 60px rgba(0,0,0,.6)">';
+    lb.addEventListener('click',function(e){if(e.target===lb)lb.style.display='none'});
+    document.body.appendChild(lb);
+  }
+  document.getElementById('cgLBImg').src=src;
+  lb.style.display='flex';
+}
+
+function deletePerson(id,btn){
+  if(!confirm('Remove this person?'))return;
+  fetch(`/caregiver/delete_person/${id}`,{method:'POST'}).then(()=>{btn.closest('.person-card').remove();showNotif('Removed','Person deleted','🗑️')});
+}
+function delEvent(id){
+  fetch(`/delete_event/${id}`,{method:'POST'}).then(()=>{document.getElementById('ev'+id).remove();showNotif('Deleted','Event removed','🗑️')});
+}
+function saveCgEvent(){
+  const title=document.getElementById('cgEvTitle').value.trim();
+  const date=document.getElementById('cgEvDate').value;
+  if(!title||!date){showNotif('Missing Info','Please enter title and date','⚠️');return}
+  fetch('/add_event',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({title,date,time:document.getElementById('cgEvTime').value,type:document.getElementById('cgEvType').value,description:document.getElementById('cgEvDesc').value})})
+  .then(()=>{showNotif('Event Added',title,'📅');document.getElementById('addEventModal').classList.add('hidden');setTimeout(()=>location.reload(),900)});
+}
+function deleteVisitor(id,btn){
+  if(!confirm('Remove this visitor?'))return;
+  fetch(`/visitor/delete/${id}`,{method:'POST'}).then(()=>{btn.closest('.person-card').remove();showNotif('Removed','Visitor deleted','🗑️')});
+}
+
+// ── Visitor Registration (with webcam) ─────────────────────
+let visitorStream=null, visitorPhoto='';
+
+function openRegisterVisitor(){
+  document.getElementById('regVisitorModal').style.display='grid';
+  startVisitorCam();
+}
+
+function closeRegisterVisitor(){
+  document.getElementById('regVisitorModal').style.display='none';
+  stopVisitorCam();
+  visitorPhoto='';
+  document.getElementById('vCapPreview').style.display='none';
+  document.getElementById('vCamWrap').style.display='block';
+  document.getElementById('vName').value='';
+  document.getElementById('vRelation').value='';
+  document.getElementById('vNotes').value='';
+}
+
+function startVisitorCam(){
+  const video=document.getElementById('vCamFeed');
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:480,height:360}})
+    .then(s=>{visitorStream=s;video.srcObject=s})
+    .catch(()=>showNotif('Camera Error','Could not access camera','⚠️'));
+}
+
+function stopVisitorCam(){
+  if(visitorStream){visitorStream.getTracks().forEach(t=>t.stop());visitorStream=null}
+}
+
+function captureVisitorPhoto(){
+  const video=document.getElementById('vCamFeed');
+  const canvas=document.getElementById('vCanvas');
+  canvas.width=video.videoWidth||480;
+  canvas.height=video.videoHeight||360;
+  canvas.getContext('2d').drawImage(video,0,0);
+  visitorPhoto=canvas.toDataURL('image/jpeg',0.85);
+  // Show preview
+  const prev=document.getElementById('vCapPreview');
+  prev.src=visitorPhoto; prev.style.display='block';
+  document.getElementById('vCamWrap').style.display='none';
+  document.getElementById('vCaptureBtn').textContent='📷 Retake Photo';
+  document.getElementById('vCaptureBtn').onclick=retakeVisitorPhoto;
+  showNotif('Photo Captured','Looking good! Now fill in the details.','📷');
+}
+
+function retakeVisitorPhoto(){
+  visitorPhoto='';
+  document.getElementById('vCapPreview').style.display='none';
+  document.getElementById('vCamWrap').style.display='block';
+  document.getElementById('vCaptureBtn').textContent='📷 Capture Photo';
+  document.getElementById('vCaptureBtn').onclick=captureVisitorPhoto;
+}
+
+function saveVisitor(){
+  const name=document.getElementById('vName').value.trim();
+  if(!name){showNotif('Name Required','Please enter the visitor\'s name','⚠️');return}
+  if(!visitorPhoto){showNotif('Photo Required','Please capture a photo first','📷');return}
+  const btn=document.getElementById('vSaveBtn');
+  btn.textContent='Registering…'; btn.disabled=true;
+  fetch('/visitor/register',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      name,
+      relation:document.getElementById('vRelation').value.trim(),
+      notes:document.getElementById('vNotes').value.trim(),
+      photo:visitorPhoto
+    })
+  })
+  .then(r=>r.json())
+  .then(d=>{
+    btn.textContent='Save Visitor'; btn.disabled=false;
+    if(d.ok){showNotif('Visitor Registered!',d.message,'✅');closeRegisterVisitor();setTimeout(()=>location.reload(),1200)}
+    else{showNotif('Error',d.error||'Could not register','❌')}
+  })
+  .catch(()=>{btn.textContent='Save Visitor';btn.disabled=false;showNotif('Error','Something went wrong','❌')});
+}
+
+// Close modals on backdrop
+['addPersonModal','addEventModal'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',e=>{if(e.target===document.getElementById(id))document.getElementById(id).classList.add('hidden')});
+});
+document.getElementById('regVisitorModal').addEventListener('click',function(e){if(e.target===this)closeRegisterVisitor()});
+</script>
+
+<!-- Register Visitor Modal -->
+<div id="regVisitorModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(10px);z-index:500;place-items:center">
+  <div style="background:rgba(255,255,255,.96);border-radius:28px;padding:36px 32px;width:560px;max-width:95vw;box-shadow:0 24px 56px rgba(0,0,0,.18);animation:slideUp .35s cubic-bezier(.34,1.56,.64,1)">
+    <div style="font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:500;margin-bottom:20px">Register Visitor Face</div>
+
+    <!-- Camera -->
+    <div id="vCamWrap" style="position:relative;border-radius:14px;overflow:hidden;background:#111;aspect-ratio:4/3;max-height:260px;margin-bottom:14px">
+      <video id="vCamFeed" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none">
+        <div style="width:140px;height:140px;border-radius:50%;border:2px solid rgba(255,255,255,.5);box-shadow:0 0 0 3px rgba(26,86,219,.4)"></div>
+      </div>
+    </div>
+    <img id="vCapPreview" style="display:none;width:100%;border-radius:14px;max-height:260px;object-fit:cover;margin-bottom:14px" alt="Captured">
+    <canvas id="vCanvas" style="display:none"></canvas>
+
+    <div class="form-stack">
+      <button id="vCaptureBtn" class="btn btn-primary btn-full" style="margin-bottom:4px" onclick="captureVisitorPhoto()">📷 Capture Photo</button>
+      <div><label class="form-label">Name *</label><input class="input" id="vName" placeholder="Visitor's full name"></div>
+      <div><label class="form-label">Relationship</label><input class="input" id="vRelation" placeholder="e.g. Neighbour, Doctor, Friend"></div>
+      <div><label class="form-label">Notes for Patient</label><input class="input" id="vNotes" placeholder="Something to help the patient remember them…"></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn btn-ghost" style="flex:1" onclick="closeRegisterVisitor()">Cancel</button>
+      <button class="btn btn-primary" style="flex:2" id="vSaveBtn" onclick="saveVisitor()">Save Visitor</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

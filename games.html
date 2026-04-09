@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memory Games — MindCare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="notif-container" id="notifContainer"></div>
+<div class="app-shell">
+  <nav class="sidebar">
+    <div class="brand"><div class="brand-icon">🧠</div><div><div class="brand-name">MindCare</div><div class="brand-sub">Memory Companion</div></div></div>
+    <div class="nav-section">Navigation</div>
+    <div class="nav-links">
+      <a href="/" class="nav-item"><span class="nav-icon">🏠</span> Home</a>
+      <a href="/games" class="nav-item active"><span class="nav-icon">🎮</span> Memory Games</a>
+      <a href="/caregiver" class="nav-item"><span class="nav-icon">📊</span> Dashboard</a>
+    </div>
+    <div class="sb-footer">
+      <div class="sb-user">
+        <div class="sb-avatar" id="sbInit">?</div>
+        <div class="sb-username">{{ user_name }}</div>
+        <a href="/logout" class="sb-logout">↩</a>
+      </div>
+      <div class="sb-time" id="sbTime"></div>
+    </div>
+  </nav>
+  <main class="main-content">
+    <div class="page-header">
+      <div><h1 class="page-title">Memory <em>Games</em></h1><p class="page-subtitle">90-second cognitive exercises — do your best!</p></div>
+    </div>
+
+    <!-- Selector -->
+    <div id="gameSelector" class="games-grid">
+      <div class="game-card" onclick="loadGame('card-match')">
+        <span class="game-icon">🃏</span><h3>Card Matching</h3>
+        <p>Flip and find matching pairs. Tests visual memory and focus.</p>
+        <div class="game-meta"><span class="diff easy">Easy</span><span>90 seconds</span></div>
+      </div>
+      <div class="game-card" onclick="loadGame('word-recall')">
+        <span class="game-icon">📖</span><h3>Word Recall</h3>
+        <p>Memorise a list of words, then recall as many as you can.</p>
+        <div class="game-meta"><span class="diff medium">Medium</span><span>90 seconds</span></div>
+      </div>
+      <div class="game-card" onclick="loadGame('number-sequence')">
+        <span class="game-icon">🔢</span><h3>Number Sequence</h3>
+        <p>Watch a sequence of numbers and repeat it correctly.</p>
+        <div class="game-meta"><span class="diff medium">Medium</span><span>90 seconds</span></div>
+      </div>
+      <div class="game-card" onclick="loadGame('pattern-recognition')">
+        <span class="game-icon">🔷</span><h3>Pattern Recognition</h3>
+        <p>Identify the pattern and choose what comes next.</p>
+        <div class="game-meta"><span class="diff hard">Challenging</span><span>90 seconds</span></div>
+      </div>
+    </div>
+
+    <!-- Arena -->
+    <div id="gameArena" class="game-arena hidden">
+      <div class="game-arena-hdr">
+        <button class="btn btn-ghost btn-sm" onclick="exitGame()">← Back</button>
+        <div class="game-score-bar">
+          <span id="gameTitle" class="game-arena-title"></span>
+          <div class="score-pill">Score: <span id="curScore">0</span> / <span id="maxScore">0</span></div>
+          <!-- Timer ring -->
+          <div class="timer-ring-wrap">
+            <svg class="timer-ring" width="70" height="70" viewBox="0 0 70 70">
+              <circle class="timer-ring-bg" cx="35" cy="35" r="30"/>
+              <circle class="timer-ring-fg" id="timerArc" cx="35" cy="35" r="30" stroke-dasharray="188.5" stroke-dashoffset="0"/>
+            </svg>
+            <div class="timer-num" id="timerNum">90</div>
+          </div>
+        </div>
+      </div>
+      <div id="gameContent" class="game-content"></div>
+    </div>
+
+    <!-- Result Modal -->
+    <div id="resultModal" class="modal-overlay hidden">
+      <div class="modal-box" style="text-align:center">
+        <div class="modal-emoji" id="resEmoji">🎉</div>
+        <div style="font-family:var(--f-display);font-size:28px;font-weight:500;margin-bottom:18px;letter-spacing:-.02em" id="resTitle">Well Done!</div>
+        <div class="result-ring" id="resRing">
+          <div class="result-pct" id="resPct">0%</div>
+          <div class="result-label">Score</div>
+        </div>
+        <div class="result-det" id="resDet"></div>
+        <div id="resMedical" style="background:var(--bg);border-radius:var(--r1);padding:14px 16px;font-size:14px;color:var(--t2);line-height:1.6;margin-bottom:20px;text-align:left;border-left:3px solid var(--accent)"></div>
+        <div class="modal-acts">
+          <button class="btn btn-primary" onclick="playAgain()">Play Again</button>
+          <button class="btn btn-ghost" onclick="exitGame()">Choose Another</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/static/script.js"></script>
+<script src="/static/games.js"></script>
+<script>
+  const UN="{{ user_name }}";
+  document.getElementById('sbInit').textContent=UN.charAt(0).toUpperCase();
+  function tick(){document.getElementById('sbTime').textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}
+  tick();setInterval(tick,1000);
+  function showNotif(t,x,icon='🔔'){
+    const c=document.getElementById('notifContainer');
+    const n=document.createElement('div');n.className='notif';
+    n.innerHTML=`<div class="notif-icon">${icon}</div><div class="notif-body"><div class="notif-title">${t}</div><div class="notif-text">${x}</div></div><button class="notif-close" onclick="this.closest('.notif').classList.add('exit');setTimeout(()=>this.closest('.notif').remove(),300)">×</button>`;
+    c.appendChild(n);setTimeout(()=>{n.classList.add('exit');setTimeout(()=>n.remove(),300)},4500);
+  }
+</script>
+</body>
+</html>

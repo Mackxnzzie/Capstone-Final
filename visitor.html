@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who's at the Door — MindCare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.cam-wrap{position:relative;width:100%;max-width:500px;border-radius:20px;overflow:hidden;background:#000;aspect-ratio:4/3;margin:0 auto}
+#camFeed{width:100%;height:100%;object-fit:cover;display:block}
+.cam-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.face-ring{width:200px;height:200px;border-radius:50%;border:3px solid rgba(255,255,255,.5);box-shadow:0 0 0 4px rgba(26,86,219,.4),inset 0 0 0 1px rgba(255,255,255,.2);animation:ringPulse 2.5s ease-in-out infinite}
+@keyframes ringPulse{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.05);opacity:1}}
+.face-ring.scanning{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-glow),0 0 30px rgba(26,86,219,.4)}
+.face-ring.found{border-color:var(--green);box-shadow:0 0 0 4px rgba(24,160,88,.3),0 0 30px rgba(24,160,88,.3);animation:none}
+.face-ring.unknown{border-color:var(--yellow);box-shadow:0 0 0 4px rgba(217,119,6,.3)}
+
+.result-card{
+  background:white;border-radius:24px;padding:32px;
+  box-shadow:0 8px 32px rgba(0,0,0,.12);
+  text-align:center;max-width:400px;margin:0 auto;
+  animation:slideUp .4s cubic-bezier(.34,1.56,.64,1);
+}
+.result-photo{width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid var(--green);margin:0 auto 16px;display:block;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.result-initial{width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,var(--green),#4ade80);display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;color:#fff;margin:0 auto 16px;box-shadow:0 4px 16px rgba(24,160,88,.3)}
+.result-name{font-family:'Cormorant Garamond',serif;font-size:36px;font-weight:500;letter-spacing:-.02em;margin-bottom:4px;color:var(--t1)}
+.result-relation{color:var(--accent);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+.result-notes{font-size:15px;color:var(--t2);line-height:1.55;font-style:italic}
+.conf-badge{display:inline-block;background:var(--green-bg);color:var(--green);font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;margin-top:10px}
+
+.scan-btn{
+  width:72px;height:72px;border-radius:50%;
+  background:linear-gradient(135deg,#1a56db,#4d90fe);
+  border:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 6px 20px rgba(26,86,219,.4);
+  transition:all .2s cubic-bezier(.34,1.56,.64,1);
+  margin:0 auto;
+}
+.scan-btn:hover{transform:scale(1.08);box-shadow:0 8px 28px rgba(26,86,219,.5)}
+.scan-btn:active{transform:scale(.95)}
+.scan-btn.scanning{background:linear-gradient(135deg,var(--red),#ff6b6b);animation:scanPulse 1s infinite}
+@keyframes scanPulse{0%,100%{box-shadow:0 6px 20px rgba(220,38,38,.4)}50%{box-shadow:0 6px 30px rgba(220,38,38,.7),0 0 0 10px rgba(220,38,38,0)}}
+</style>
+</head>
+<body>
+<div class="notif-container" id="notifContainer"></div>
+
+<div class="app-shell">
+  <nav class="sidebar">
+    <div class="brand"><div class="brand-icon">🧠</div><div><div class="brand-name">MindCare</div><div class="brand-sub">Memory Companion</div></div></div>
+    <div class="nav-section">Navigation</div>
+    <div class="nav-links">
+      <a href="/" class="nav-item"><span class="nav-icon">🏠</span> Home</a>
+      <a href="/visitor" class="nav-item active"><span class="nav-icon">👁️</span> Who's Here?</a>
+      <a href="/games" class="nav-item"><span class="nav-icon">🎮</span> Memory Games</a>
+      <a href="/caregiver" class="nav-item"><span class="nav-icon">📊</span> Dashboard</a>
+    </div>
+    <div class="sb-footer">
+      <div class="sb-user">
+        <div class="sb-avatar" id="sbInit">?</div>
+        <div class="sb-username" id="sbName">—</div>
+        <a href="/logout" class="sb-logout">↩</a>
+      </div>
+      <div class="sb-time" id="sbTime"></div>
+    </div>
+  </nav>
+
+  <main class="main-content" style="max-width:700px">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Who's <em>Here?</em> 👁️</h1>
+        <p class="page-subtitle">Point the camera at your visitor to recognise them</p>
+      </div>
+    </div>
+
+    <!-- Camera -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="cam-wrap" id="camWrap">
+        <video id="camFeed" autoplay playsinline muted></video>
+        <canvas id="snapCanvas" style="display:none"></canvas>
+        <div class="cam-overlay">
+          <div class="face-ring" id="faceRing"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-top:22px">
+        <button class="scan-btn" id="scanBtn" title="Scan face">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M1 1l5.1 5.1M1 1v4h4M23 1l-5.1 5.1M23 1v4h-4M1 23l5.1-5.1M1 23v-4h4M23 23l-5.1-5.1M23 23v-4h-4"/>
+          </svg>
+        </button>
+        <div style="text-align:center">
+          <div style="font-size:15px;font-weight:600;color:var(--t1)" id="scanLabel">Tap to Scan</div>
+          <div style="font-size:13px;color:var(--t3)" id="scanSub">Point camera at visitor's face</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div id="resultArea" style="margin-bottom:20px"></div>
+
+    <!-- Camera off notice -->
+    <div id="camError" class="hidden" style="text-align:center;padding:32px;color:var(--t3)">
+      <div style="font-size:48px;margin-bottom:12px">📷</div>
+      <p>Camera access is needed.<br>Please allow camera permission and refresh.</p>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const UN = {{ user_name | tojson }};
+document.getElementById('sbName').textContent = UN;
+document.getElementById('sbInit').textContent = UN.charAt(0).toUpperCase();
+function tick(){document.getElementById('sbTime').textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}
+tick();setInterval(tick,1000);
+
+function showNotif(t,x,icon='🔔'){
+  const c=document.getElementById('notifContainer');
+  const n=document.createElement('div');n.className='notif';
+  n.innerHTML=`<div class="notif-icon">${icon}</div><div class="notif-body"><div class="notif-title">${t}</div><div class="notif-text">${x}</div></div><button class="notif-close" onclick="this.closest('.notif').classList.add('exit');setTimeout(()=>this.closest('.notif').remove(),300)">×</button>`;
+  c.appendChild(n);setTimeout(()=>{n.classList.add('exit');setTimeout(()=>n.remove(),300)},5000);
+}
+
+// Start camera
+const video = document.getElementById('camFeed');
+const canvas = document.getElementById('snapCanvas');
+
+navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480}})
+  .then(stream => { video.srcObject = stream; })
+  .catch(() => {
+    document.getElementById('camWrap').style.display='none';
+    document.getElementById('camError').classList.remove('hidden');
+  });
+
+let isScanning = false;
+
+document.getElementById('scanBtn').addEventListener('click', function() {
+  if (isScanning) return;
+  isScanning = true;
+
+  const ring = document.getElementById('faceRing');
+  const btn = document.getElementById('scanBtn');
+  const label = document.getElementById('scanLabel');
+  const sub = document.getElementById('scanSub');
+
+  ring.className = 'face-ring scanning';
+  btn.classList.add('scanning');
+  label.textContent = 'Scanning…';
+  sub.textContent = 'Please hold still';
+
+  // Capture frame
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  const photo = canvas.toDataURL('image/jpeg', 0.85);
+
+  fetch('/visitor/recognize', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({photo})
+  })
+  .then(r => r.json())
+  .then(data => {
+    isScanning = false;
+    btn.classList.remove('scanning');
+
+    if (!data.ok) {
+      ring.className = 'face-ring';
+      label.textContent = 'Error';
+      sub.textContent = data.error || 'Try again';
+      showNotif('Error', data.error || 'Recognition failed', '❌');
+      if (data.install) showNotif('Install Required', data.install, '📦');
+      return;
+    }
+
+    if (data.found) {
+      ring.className = 'face-ring found';
+      label.textContent = 'Recognised!';
+      sub.textContent = data.name;
+      showResult(data);
+      showNotif('Visitor Recognised', data.name + ' — ' + data.relation, '✅');
+    } else {
+      ring.className = 'face-ring unknown';
+      label.textContent = 'Not Recognised';
+      sub.textContent = data.message || 'Unknown visitor';
+      showUnknown(data.message);
+      setTimeout(() => { ring.className='face-ring'; label.textContent='Tap to Scan'; sub.textContent='Point camera at visitor\'s face'; }, 3000);
+    }
+  })
+  .catch(err => {
+    isScanning = false;
+    btn.classList.remove('scanning');
+    ring.className = 'face-ring';
+    label.textContent = 'Try Again';
+    sub.textContent = 'Something went wrong';
+    showNotif('Error', 'Could not contact server', '❌');
+  });
+});
+
+function showResult(data) {
+  const area = document.getElementById('resultArea');
+  area.innerHTML = `
+    <div class="result-card">
+      <div class="result-initial">${data.name.charAt(0).toUpperCase()}</div>
+      <div class="result-name">${data.name}</div>
+      <div class="result-relation">${data.relation}</div>
+      ${data.notes ? '<div class="result-notes">' + data.notes + '</div>' : ''}
+      <div class="conf-badge">✓ ${data.confidence}% match</div>
+      <div style="margin-top:22px">
+        <button class="btn btn-ghost btn-full" onclick="resetScan()">Scan Another</button>
+      </div>
+    </div>`;
+}
+
+function showUnknown(msg) {
+  const area = document.getElementById('resultArea');
+  area.innerHTML = `
+    <div class="result-card">
+      <div style="font-size:64px;margin-bottom:12px">🤷</div>
+      <div class="result-name" style="font-size:24px">Unknown Visitor</div>
+      <div style="color:var(--t3);font-size:14px;margin-bottom:20px">${msg || 'This person is not registered yet.'}</div>
+      <div style="font-size:13.5px;color:var(--t3);background:var(--bg);padding:12px;border-radius:10px;margin-bottom:16px">
+        Ask your caregiver to register this visitor in the dashboard.
+      </div>
+      <button class="btn btn-ghost btn-full" onclick="resetScan()">Try Again</button>
+    </div>`;
+}
+
+function resetScan() {
+  document.getElementById('resultArea').innerHTML = '';
+  document.getElementById('faceRing').className = 'face-ring';
+  document.getElementById('scanLabel').textContent = 'Tap to Scan';
+  document.getElementById('scanSub').textContent = "Point camera at visitor's face";
+}
+</script>
+</body>
+</html>

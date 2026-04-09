@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MindCare — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🧠</div>
+      <div><div class="auth-logo-name">MindCare</div><div class="auth-logo-sub">Memory Companion</div></div>
+    </div>
+    <h1 class="auth-title">Welcome back</h1>
+    <p class="auth-sub">Sign in to your MindCare account</p>
+    {% if request.args.get('registered') %}<div class="auth-ok" style="margin-bottom:16px">✓ Account created — you can now sign in.</div>{% endif %}
+    {% if error %}<div class="auth-err" style="margin-bottom:16px">{{ error }}</div>{% endif %}
+    <form class="auth-form" method="POST" action="/login">
+      <div><label class="form-label" for="un">Username</label><input class="auth-in" type="text" id="un" name="username" placeholder="Enter your username" required autocomplete="username"></div>
+      <div><label class="form-label" for="pw">Password</label><input class="auth-in" type="password" id="pw" name="password" placeholder="Enter your password" required autocomplete="current-password"></div>
+      <button class="btn-auth" type="submit">Sign In →</button>
+    </form>
+    <div class="auth-divider" style="margin-top:18px"><div class="auth-divider-line"></div><span class="auth-divider-text">demo accounts</span><div class="auth-divider-line"></div></div>
+    <div class="demo-box">Patient: <strong>patient / patient123</strong><br>Caregiver: <strong>caregiver / care123</strong></div>
+    <p class="auth-link" style="margin-top:18px">New here? <a href="/register">Create an account</a></p>
+  </div>
+</div>
+</body>
+</html>
